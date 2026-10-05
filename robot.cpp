@@ -55,30 +55,42 @@ void Robot::interaction(Robot& target) {
        this->type_robot == Type_robot::Friend) &&
       (target.getType_robot() == Type_robot::Player ||
        target.getType_robot() == Type_robot::Friend)) {
-        int heal  = static_cast<int>(this->stats.attack_power*this->stats.heap_mult);
-    target.setHealth(target.getHealth() + this->stats.attack_power / 2);
-    this->setHealth(this->getHealth() + target.getAttack() / 2);
+    int heal_this =
+        static_cast<int>(this->stats.attack_power * this->stats.heal_mult);
+    int heal_target =
+        static_cast<int>(target.stats.attack_power * target.stats.heal_mult);
+    target.setHealth(target.getHealth() + heal_this);
+    this->setHealth(this->getHealth() + heal_target);
   } else if (this->type_robot == Type_robot::Enemy &&
              target.getType_robot() == Type_robot::Enemy) {
-    target.setHealth(target.getHealth() + this->stats.attack_power / 2);
-    this->setHealth(this->getHealth() + target.getAttack() / 2);
+    int heal_this =
+        static_cast<int>(this->stats.attack_power * this->stats.heal_mult);
+    int heal_target =
+        static_cast<int>(target.stats.attack_power * target.stats.heal_mult);
+    target.setHealth(target.getHealth() + heal_this);
+    this->setHealth(this->getHealth() + heal_target);
   } else {
-    target.setHealth(target.getHealth() - this->getAttack());
-    this->setEnergy(this->getEnergy() -)
+    if (this->getEnergy() >= this->stats.energy_cost) {
+      target.setHealth(target.getHealth() - this->stats.attack_power);
+      this->setEnergy(this->getEnergy() - this->stats.energy_cost);
+    } else {
+      target.setHealth(target.getHealth() - (this->stats.attack_power / 3));
+    }
   }
 }
 void Robot::addExperience(int gained_experience) {
   if (gained_experience >= 0) experience_current += gained_experience;
-  if (experience_current >= experience_for_up) rankUp();
+  if (experience_current >= stats.exp_for_up) rankUp();
 }
 
 void Robot::rankUp() {
-  experience_current -= experience_for_up;
-  experience_for_up = static_cast<int>(experience_for_up * 1.5);
+  experience_current -= stats.exp_for_up;
+  stats.exp_for_up = static_cast<int>(stats.exp_for_up * stats.exp_up);
 
-  max_health += 50;
-  max_energy += 15;
-  attack_power += 10;
-  И setEnergy(max_energy);
-  setHealth(max_health);
+  stats.max_health += stats.bonus_hp;
+  stats.max_energy += stats.bonus_en;
+  stats.attack_power += stats.bonus_attack;
+
+  setEnergy(stats.max_energy);
+  setHealth(stats.max_health);
 }

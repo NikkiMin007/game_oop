@@ -6,8 +6,7 @@
 Game::Game(const levelConfig& config, Irenderer* init_renderer)
     : current_config(config),
       game_field(config.field_width, config.field_lenght),
-      player(config.player_max_health, config.player_max_energy,
-             config.player_damage, Type_robot::Player),
+      player(config.player_stats, Type_robot::Player),
       renderer(init_renderer) {
   player.setX(0);
   player.setY(0);
@@ -49,9 +48,7 @@ void Game::spawner_enemies(int count) {
 
     if (game_field.getCell(rand_X, rand_Y).isPassable() &&
         getRobot(rand_X, rand_Y) == nullptr) {
-      Robot new_enemy(current_config.enemy_max_health,
-                      current_config.enemy_max_energy,
-                      current_config.enemy_damage, Type_robot::Enemy);
+      Robot new_enemy(current_config.enemy_stats, Type_robot::Enemy);
       new_enemy.setX(rand_X);
       new_enemy.setY(rand_Y);
 
@@ -138,13 +135,11 @@ void Game::spawner_friends(int count) {
 
     if (game_field.getCell(rand_X, rand_Y).isPassable() &&
         getRobot(rand_X, rand_Y) == nullptr) {
-      Robot new_friend(current_config.friend_max_health,
-                       current_config.friend_max_energy,
-                       current_config.friend_attack, Type_robot::Enemy);
+      Robot new_friend(current_config.friend_stats, Type_robot::Friend);
       new_friend.setX(rand_X);
       new_friend.setY(rand_Y);
 
-      enemies.push_back(new_friend);
+      friends.push_back(new_friend);
 
       spawned++;
     }
@@ -152,6 +147,10 @@ void Game::spawner_friends(int count) {
 }
 
 bool Game::move_robot(Robot& actor, int dx, int dy) {
+  if (actor.getEnergy() < current_config.sub_en) {
+    return false;
+  }
+
   int val_X = actor.getX() + dx;
   int val_Y = actor.getY() + dy;
 
@@ -224,7 +223,7 @@ void Game::play() {
     }
     for (auto it = enemies.begin(); it != enemies.end();) {
       if (it->getHealth() <= 0) {
-        player.addExperience(current_config.add_EX);
+        player.addExperience(current_config.bonus_exp);
         it = enemies.erase(it);
       } else {
         ++it;
@@ -272,12 +271,12 @@ void Game::play() {
       game_over = true;
       break;
     }
-    player.setEnergy(player.getEnergy() + current_config.add_en);
+    player.setEnergy(player.getEnergy() + current_config.bonus_exp);
     for (auto& friend_r : friends) {
-      friend_r.setEnergy(friend_r.getEnergy() + current_config.add_en);
+      friend_r.setEnergy(friend_r.getEnergy() + current_config.bonus_exp);
     }
     for (auto& enemy : enemies) {
-      enemy.setEnergy(enemy.getEnergy() + current_config.add_en);
+      enemy.setEnergy(enemy.getEnergy() + current_config.bonus_exp);
     }
 
     for (auto& factory : factories) {
@@ -292,9 +291,7 @@ void Game::play() {
           if (game_field.isValidateCoordinate(check_x, check_y) &&
               game_field.getCell(check_x, check_y).isPassable() &&
               getRobot(check_x, check_y) == nullptr) {
-            Robot new_enemy(current_config.enemy_max_health,
-                            current_config.enemy_max_energy,
-                            current_config.enemy_damage, Type_robot::Enemy);
+            Robot new_enemy(current_config.enemy_stats, Type_robot::Enemy);
             new_enemy.setX(check_x);
             new_enemy.setY(check_y);
             enemies.push_back(new_enemy);
