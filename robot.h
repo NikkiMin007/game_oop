@@ -1,28 +1,26 @@
 #ifndef ROBOT_H
 #define ROBOT_H
+#include "level_config.h"
 
-enum class Type_robot { Player, Enemy };
+enum class Type_robot { Player, Enemy, Friend };
 
 class Robot {
+  RobotStats stats;
   int health;
-  int max_health;
-  int attack_power;
   int energy;
-  int max_energy;
   int experience_current;
-  int experience_for_up;
   Type_robot type_robot;
   int x;
   int y;
 
  public:
-  Robot(int init_max_health, int init_max_energy, int init_attack_power,
-        Type_robot init_type_robot);
+  Robot(const RobotStats& init_stats, Type_robot init_type_robot);
 
   void setHealth(int val);
   int getHealth() const;
   void setEnergy(int val);
   int getEnergy() const;
+  int getAttack() const;
   Type_robot getType_robot() const;
 
   void setX(int new_X);

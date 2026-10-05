@@ -3,20 +3,28 @@
 #include <iostream>
 #include <random>
 
-Game::Game(int init_field_width, int init_field_lenght,
-           Irenderer* init_renderer)
-    : game_field(init_field_width, init_field_lenght),
-      player(100, 50, 20, Type_robot::Player),
+Game::Game(const levelConfig& config, Irenderer* init_renderer)
+    : current_config(config),
+      game_field(config.field_width, config.field_lenght),
+      player(config.player_max_health, config.player_max_energy,
+             config.player_damage, Type_robot::Player),
       renderer(init_renderer) {
   player.setX(0);
   player.setY(0);
 
-  spawner(3);
+  spawnerCell(config.impassable_cell);
+  spawn_factories(config.count_factories);
+  spawner_enemies(config.count_enemies);
+  spawner_friends(config.count_friend);
 }
 
 Robot* Game::getRobot(int target_x, int target_y) {
   if (player.getX() == target_x && player.getY() == target_y) return &player;
-
+  for (auto& friend_r : friends) {
+    if (friend_r.getX() == target_x && friend_r.getY() == target_y) {
+      return &friend_r;
+    }
+  }
   for (auto& enemy : enemies) {
     if (enemy.getX() == target_x && enemy.getY() == target_y) {
       return &enemy;
@@ -26,7 +34,7 @@ Robot* Game::getRobot(int target_x, int target_y) {
   return nullptr;
 }
 
-void Game::spawner(int count) {
+void Game::spawner_enemies(int count) {
   std::random_device rd;
   std::mt19937 gen(rd());
 
@@ -41,11 +49,102 @@ void Game::spawner(int count) {
 
     if (game_field.getCell(rand_X, rand_Y).isPassable() &&
         getRobot(rand_X, rand_Y) == nullptr) {
-      Robot new_enemy(50, 20, 10, Type_robot::Enemy);
+      Robot new_enemy(current_config.enemy_max_health,
+                      current_config.enemy_max_energy,
+                      current_config.enemy_damage, Type_robot::Enemy);
       new_enemy.setX(rand_X);
       new_enemy.setY(rand_Y);
 
       enemies.push_back(new_enemy);
+
+      spawned++;
+    }
+  }
+}
+
+void Game::spawnerCell(int count) {
+  if (count >= game_field.getLenght() * game_field.getWidth() / 2) {
+    count = game_field.getLenght() * game_field.getWidth() / 2;
+  } else if (count < 0) {
+    count = 0;
+  }
+  std::random_device rd;
+  std::mt19937 gen(rd());
+
+  std::uniform_int_distribution<int> distX(0, game_field.getWidth() - 1);
+  std::uniform_int_distribution<int> distY(0, game_field.getLenght() - 1);
+
+  int spawned = 0;
+
+  while (spawned < count) {
+    int rand_X = distX(gen);
+    int rand_Y = distY(gen);
+
+    if ((rand_Y == 0 && rand_X == 0) ||
+        (!game_field.getCell(rand_X, rand_Y).isPassable())) {
+      continue;
+    } else {
+      game_field.getCell(rand_X, rand_Y).setType(Passability::Impassable);
+      spawned++;
+    }
+  }
+}
+
+void Game::spawn_factories(int count) {
+  std::random_device rd;
+  std::mt19937 gen(rd());
+
+  std::uniform_int_distribution<int> distX(0, game_field.getWidth() - 2);
+  std::uniform_int_distribution<int> distY(0, game_field.getLenght() - 2);
+
+  int spawned = 0;
+
+  while (spawned < count) {
+    int rx = distX(gen);
+    int ry = distY(gen);
+
+    if ((game_field.getCell(rx, ry).getType() == Passability::Normal &&
+         game_field.getCell(rx + 1, ry).getType() == Passability::Normal &&
+         game_field.getCell(rx, ry + 1).getType() == Passability::Normal &&
+         game_field.getCell(rx + 1, ry + 1).getType() == Passability::Normal) ||
+        (game_field.getCell(rx, ry).getType() == Passability::Hard &&
+         game_field.getCell(rx + 1, ry).getType() == Passability::Hard &&
+         game_field.getCell(rx, ry + 1).getType() == Passability::Hard &&
+         game_field.getCell(rx + 1, ry + 1).getType() == Passability::Hard)) {
+      game_field.getCell(rx, ry).setType(Passability::Factory);
+      game_field.getCell(rx + 1, ry).setType(Passability::Factory);
+      game_field.getCell(rx, ry + 1).setType(Passability::Factory);
+      game_field.getCell(rx + 1, ry + 1).setType(Passability::Factory);
+
+      factories.push_back(
+          FactoryRobot(rx, ry, current_config.spawn_rate_factory));
+      spawned++;
+    }
+  }
+}
+
+void Game::spawner_friends(int count) {
+  std::random_device rd;
+  std::mt19937 gen(rd());
+
+  std::uniform_int_distribution<int> distX(0, game_field.getWidth() - 1);
+  std::uniform_int_distribution<int> distY(0, game_field.getLenght() - 1);
+
+  int spawned = 0;
+
+  while (spawned < count) {
+    int rand_X = distX(gen);
+    int rand_Y = distY(gen);
+
+    if (game_field.getCell(rand_X, rand_Y).isPassable() &&
+        getRobot(rand_X, rand_Y) == nullptr) {
+      Robot new_friend(current_config.friend_max_health,
+                       current_config.friend_max_energy,
+                       current_config.friend_attack, Type_robot::Enemy);
+      new_friend.setX(rand_X);
+      new_friend.setY(rand_Y);
+
+      enemies.push_back(new_friend);
 
       spawned++;
     }
@@ -72,6 +171,7 @@ bool Game::move_robot(Robot& actor, int dx, int dy) {
 
   actor.setX(val_X);
   actor.setY(val_Y);
+  actor.setEnergy(actor.getEnergy() - current_config.sub_en);
   return true;
 }
 
@@ -79,7 +179,7 @@ void Game::play() {
   bool game_over = false;
   while (!game_over) {
     // render
-    renderer->draw(game_field, player, enemies);
+    renderer->draw(game_field, player, enemies, friends);
 
     char move;
     std::cin >> move;
@@ -118,20 +218,34 @@ void Game::play() {
     }
 
     bool move_res = move_robot(player, dx, dy);
+
     if (!move_res) {
       std::cout << "Passage prohibited. Obstacle or edge of the field.\n";
     }
     for (auto it = enemies.begin(); it != enemies.end();) {
       if (it->getHealth() <= 0) {
-        player.addExperience(50);
+        player.addExperience(current_config.add_EX);
         it = enemies.erase(it);
       } else {
         ++it;
       }
     }
 
+    for (auto& friend_r : friends) {
+      std::random_device rd;
+      std::mt19937 gen(rd());
+
+      std::uniform_int_distribution<int> distX(-1, 1);
+      std::uniform_int_distribution<int> distY(-1, 1);
+
+      int mx = distX(gen);
+      int my = distY(gen);
+
+      move_robot(friend_r, mx, my);
+    }
+
     if (enemies.empty()) {
-      renderer->draw(game_field, player, enemies);
+      renderer->draw(game_field, player, enemies, friends);
       std::cout << "\n--Victory! Level cleared.--\n";
       game_over = true;
       break;
@@ -153,14 +267,42 @@ void Game::play() {
       move_robot(enemy, ex, ey);
     }
     if (player.getHealth() <= 0) {
-      renderer->draw(game_field, player, enemies);
+      renderer->draw(game_field, player, enemies, friends);
       std::cout << "\n--Game over--\n";
       game_over = true;
       break;
     }
-    player.setEnergy(player.getEnergy() + 5);
+    player.setEnergy(player.getEnergy() + current_config.add_en);
+    for (auto& friend_r : friends) {
+      friend_r.setEnergy(friend_r.getEnergy() + current_config.add_en);
+    }
     for (auto& enemy : enemies) {
-      enemy.setEnergy(enemy.getEnergy() + 5);
+      enemy.setEnergy(enemy.getEnergy() + current_config.add_en);
+    }
+
+    for (auto& factory : factories) {
+      if (factory.tick()) {
+        const int P_dx[12] = {-1, 0, 1, 2, 2, 2, 2, 1, 0, -1, -1, -1};
+        const int P_dy[12] = {-1, -1, -1, -1, 0, 1, 2, 2, 2, 2, 1, 0};
+
+        for (int i = 0; i < 12; ++i) {
+          int check_x = factory.get_X() + P_dx[i];
+          int check_y = factory.get_Y() + P_dy[i];
+
+          if (game_field.isValidateCoordinate(check_x, check_y) &&
+              game_field.getCell(check_x, check_y).isPassable() &&
+              getRobot(check_x, check_y) == nullptr) {
+            Robot new_enemy(current_config.enemy_max_health,
+                            current_config.enemy_max_energy,
+                            current_config.enemy_damage, Type_robot::Enemy);
+            new_enemy.setX(check_x);
+            new_enemy.setY(check_y);
+            enemies.push_back(new_enemy);
+
+            break;
+          }
+        }
+      }
     }
   }
 }

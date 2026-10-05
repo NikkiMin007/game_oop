@@ -2,16 +2,15 @@
 
 #include <iostream>
 
-Robot::Robot(int init_max_health, int init_max_energy, int init_attack_power,
-             Type_robot init_type_robot) {
-  max_health = init_max_health;
-  max_energy = init_max_energy;
+Robot::Robot(const RobotStats& init_stats, Type_robot init_type_robot) {
+  stats = init_stats;
   type_robot = init_type_robot;
-  health = init_max_health;
-  attack_power = init_attack_power;
-  energy = init_max_energy;
+
+  health = stats.max_health;
+  energy = stats.max_energy;
+
   experience_current = 0;
-  experience_for_up = 100;
+
   x = 0;
   y = 0;
 }
@@ -19,8 +18,8 @@ Robot::Robot(int init_max_health, int init_max_energy, int init_attack_power,
 void Robot::setHealth(int val) {
   if (val < 0) {
     this->health = 0;
-  } else if (val > max_health) {
-    this->health = max_health;
+  } else if (val > stats.max_health) {
+    this->health = stats.max_health;
   } else {
     this->health = val;
   }
@@ -31,10 +30,10 @@ int Robot::getHealth() const { return health; }
 void Robot::setEnergy(int val) {
   if (val < 0)
     this->energy = 0;
-  else if (val < max_energy)
+  else if (val < stats.max_energy)
     this->energy = val;
   else
-    this->energy = max_energy;
+    this->energy = stats.max_energy;
 }
 
 int Robot::getEnergy() const { return energy; }
@@ -49,11 +48,23 @@ void Robot::setY(int new_Y) { y = new_Y; }
 
 int Robot::getY() const { return y; }
 
+int Robot::getAttack() const { return stats.attack_power; }
+
 void Robot::interaction(Robot& target) {
-  if (this->type_robot != target.getType_robot()) {
-    target.setHealth(target.getHealth() - this->attack_power);
+  if ((this->type_robot == Type_robot::Player ||
+       this->type_robot == Type_robot::Friend) &&
+      (target.getType_robot() == Type_robot::Player ||
+       target.getType_robot() == Type_robot::Friend)) {
+        int heal  = static_cast<int>(this->stats.attack_power*this->stats.heap_mult);
+    target.setHealth(target.getHealth() + this->stats.attack_power / 2);
+    this->setHealth(this->getHealth() + target.getAttack() / 2);
+  } else if (this->type_robot == Type_robot::Enemy &&
+             target.getType_robot() == Type_robot::Enemy) {
+    target.setHealth(target.getHealth() + this->stats.attack_power / 2);
+    this->setHealth(this->getHealth() + target.getAttack() / 2);
   } else {
-    target.setHealth(target.getHealth() + this->attack_power / 2);
+    target.setHealth(target.getHealth() - this->getAttack());
+    this->setEnergy(this->getEnergy() -)
   }
 }
 void Robot::addExperience(int gained_experience) {
@@ -68,7 +79,6 @@ void Robot::rankUp() {
   max_health += 50;
   max_energy += 15;
   attack_power += 10;
-
-  setEnergy(max_energy);
+  И setEnergy(max_energy);
   setHealth(max_health);
 }

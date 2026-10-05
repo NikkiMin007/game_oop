@@ -10,3 +10,5 @@ bool Cell::isPassable() const {
   } else
     return true;
 }
+
+void Cell::setType(Passability new_type) { type = new_type; }

@@ -10,7 +10,11 @@ class Cell {
   explicit Cell(Passability init_type = Passability::Normal);
   Passability getType() const;
 
+  void setType(Passability new_type);
+
   bool isPassable() const;
 };
+
+
 
 #endif  // CELL_H

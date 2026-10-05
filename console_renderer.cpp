@@ -3,7 +3,8 @@
 #include <iostream>
 
 void ConsoleRenderer::draw(const Field& field, const Robot& player,
-                           const std::vector<Robot>& enemies) {
+                           const std::vector<Robot>& enemies,
+                           const std::vector<Robot>& friends) {
   std::cout << "\n --GAME FIELD--\n";
 
   for (int y = 0; y < field.getWidth(); ++y) {
@@ -18,10 +19,20 @@ void ConsoleRenderer::draw(const Field& field, const Robot& player,
         }
       }
 
+      bool is_friend = false;
+      for (const auto& friend_r : friends) {
+        if (friend_r.getX() == x && friend_r.getY() == y) {
+          is_friend = true;
+          break;
+        }
+      }
+
       if (is_player) {
         std::cout << " P ";
       } else if (is_enemy) {
         std::cout << " E ";
+      } else if (is_friend) {
+        std::cout << " F ";
       } else {
         if (field.getCell(x, y).getType() == Passability::Impassable) {
           std::cout << " # ";
