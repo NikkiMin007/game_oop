@@ -78,9 +78,14 @@ void Robot::interaction(Robot& target) {
     }
   }
 }
-void Robot::addExperience(int gained_experience) {
+bool Robot::addExperience(int gained_experience) {
+  bool is_runk_up = false;
   if (gained_experience >= 0) experience_current += gained_experience;
-  if (experience_current >= stats.exp_for_up) rankUp();
+  if (experience_current >= stats.exp_for_up) {
+    rankUp();
+    is_runk_up = true;
+  }
+  return is_runk_up;
 }
 
 void Robot::rankUp() {
@@ -93,4 +98,8 @@ void Robot::rankUp() {
 
   setEnergy(stats.max_energy);
   setHealth(stats.max_health);
+}
+
+int Robot::getRadiusView() const{
+  return stats.radius_view;
 }

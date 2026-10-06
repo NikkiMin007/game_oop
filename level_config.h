@@ -15,6 +15,7 @@ struct RobotStats {
   float exp_up;
 
   float heal_mult;
+  int radius_view;
 };
 
 struct levelConfig {

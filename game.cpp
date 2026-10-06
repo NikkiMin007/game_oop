@@ -178,6 +178,23 @@ void Game::play() {
   bool game_over = false;
   while (!game_over) {
     // render
+    int px = player.getX();
+    int py = player.getY();
+
+    for (int dy = -player.getRadiusView(); dy <= player.getRadiusView(); ++dy) {
+      for (int dx = -player.getRadiusView(); dx <= player.getRadiusView();
+           ++dx) {
+        int check_x = px + dx;
+        int check_y = py + dy;
+
+        if (game_field.isValidateCoordinate(check_x, check_y)) {
+          if ((dx * dx + dy * dy) <=
+              (player.getRadiusView() * player.getRadiusView())) {
+            game_field.getCell(check_x, check_y).setExplored(true);
+          }
+        }
+      }
+    }
     renderer->draw(game_field, player, enemies, friends);
 
     char move;
@@ -211,6 +228,9 @@ void Game::play() {
       case 'S':
         dy = 1;
         break;
+      case 'q':
+        std::cout << "Exit";
+        return;
       default:
         std::cout << "Invalid command\n";
         continue;
@@ -223,7 +243,9 @@ void Game::play() {
     }
     for (auto it = enemies.begin(); it != enemies.end();) {
       if (it->getHealth() <= 0) {
-        player.addExperience(current_config.bonus_exp);
+        if (player.addExperience(current_config.bonus_exp)) {
+          std::cout << "\nRank increased!\n";
+        }
         it = enemies.erase(it);
       } else {
         ++it;

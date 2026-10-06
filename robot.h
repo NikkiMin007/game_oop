@@ -31,8 +31,10 @@ class Robot {
 
   void interaction(Robot& target);
 
-  void addExperience(int Ex);
+  bool addExperience(int Ex);
   void rankUp();
+
+  int getRadiusView() const;
 };
 
 #endif  // ROBOT_H
